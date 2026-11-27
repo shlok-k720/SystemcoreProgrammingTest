@@ -10,8 +10,8 @@ import org.wpilib.framework.OpModeRobot;
 import first.robot.constants.Constants;
 
 public class Robot extends OpModeRobot {
-  final CommandGamepad exampleController =
-      new CommandGamepad(Constants.getInstance().driverConfiguration.driverControllerPort.get());
+  final CommandGamepad controller =
+      new CommandGamepad(Constants.getInstance().driver.driverControllerPort.get());
 
   public Robot() {}
 
