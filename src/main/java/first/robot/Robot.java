@@ -12,7 +12,7 @@ import first.robot.mechanisms.Drivetrain;
 
 public class Robot extends OpModeRobot {
   final CommandGamepad controller =
-      new CommandGamepad(Constants.getInstance().driver.driverControllerPort.get());
+      new CommandGamepad(Constants.getInstance().driver.driverControllerPort());
   Drivetrain drivetrain = new Drivetrain();
 
   public Robot() {}

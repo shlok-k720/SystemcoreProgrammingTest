@@ -14,13 +14,13 @@ public class Drivetrain implements Mechanism {
 
     public Drivetrain() {
         drive = new A301Mecanum(
-            new A301Builder(Constants.getInstance().mecanum.frontLeftMotorPort.get()).setDirection(Constants.getInstance().mecanum.frontLeftMotorDirection.get()).build(),
-            new A301Builder(Constants.getInstance().mecanum.frontRightMotorPort.get()).setDirection(Constants.getInstance().mecanum.frontRightMotorDirection.get()).build(),
-            new A301Builder(Constants.getInstance().mecanum.backLeftMotorPort.get()).setDirection(Constants.getInstance().mecanum.backLeftMotorDirection.get()).build(),
-            new A301Builder(Constants.getInstance().mecanum.backRightMotorPort.get()).setDirection(Constants.getInstance().mecanum.backRightMotorDirection.get()).build(),
-            Constants.getInstance().mecanum.doMaxPowerScaling.get()
+            new A301Builder(Constants.getInstance().mecanum.frontLeftMotorPort()).setDirection(Constants.getInstance().mecanum.frontLeftMotorDirection()).build(),
+            new A301Builder(Constants.getInstance().mecanum.frontRightMotorPort()).setDirection(Constants.getInstance().mecanum.frontRightMotorDirection()).build(),
+            new A301Builder(Constants.getInstance().mecanum.backLeftMotorPort()).setDirection(Constants.getInstance().mecanum.backLeftMotorDirection()).build(),
+            new A301Builder(Constants.getInstance().mecanum.backRightMotorPort()).setDirection(Constants.getInstance().mecanum.backRightMotorDirection()).build(),
+            Constants.getInstance().mecanum.doMaxPowerScaling()
         );
-        imu = new OnboardIMU(Constants.getInstance().mecanum.imuMountOrientation.get());
+        imu = new OnboardIMU(Constants.getInstance().mecanum.imuMountOrientation());
         imu.resetYaw();
         setDefaultCommand(idle);
     }
@@ -31,7 +31,7 @@ public class Drivetrain implements Mechanism {
 
     public Command drive(double forward, double strafe, double rotation) {
         return run(c -> {
-            if (Constants.getInstance().driver.doFieldCentric.get()) {
+            if (Constants.getInstance().driver.doFieldCentric()) {
                 drive.driveFieldCentric(forward, strafe, rotation, getYaw());
             } else {
                 drive.driveRobotCentric(forward, strafe, rotation);
@@ -41,10 +41,10 @@ public class Drivetrain implements Mechanism {
 
     public Command drive(CommandGamepad gamepad) {
         return run(c -> {
-            double forward = -gamepad.getLeftY() * Constants.getInstance().driver.translationalScaling.get();
-            double strafe = gamepad.getLeftX() * Constants.getInstance().driver.translationalScaling.get();
-            double rotation = gamepad.getRightX() * Constants.getInstance().driver.rotationalScaling.get();
-            if (Constants.getInstance().driver.doFieldCentric.get()) {
+            double forward = -gamepad.getLeftY() * Constants.getInstance().driver.translationalScaling();
+            double strafe = gamepad.getLeftX() * Constants.getInstance().driver.translationalScaling();
+            double rotation = gamepad.getRightX() * Constants.getInstance().driver.rotationalScaling();
+            if (Constants.getInstance().driver.doFieldCentric()) {
                 drive.driveFieldCentric(forward, strafe, rotation, getYaw());
             } else {
                 drive.driveRobotCentric(forward, strafe, rotation);
@@ -57,7 +57,7 @@ public class Drivetrain implements Mechanism {
             double forward = -gamepad.getLeftY();
             double strafe = gamepad.getLeftX();
             double rotation = gamepad.getRightX();
-            if (Constants.getInstance().driver.doFieldCentric.get()) {
+            if (Constants.getInstance().driver.doFieldCentric()) {
                 drive.driveFieldCentric(forward, strafe, rotation, getYaw());
             } else {
                 drive.driveRobotCentric(forward, strafe, rotation);

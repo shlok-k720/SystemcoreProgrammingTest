@@ -1,25 +1,46 @@
 package first.robot.constants.configurations;
 
-import first.util.config.Configuration;
+import java.util.Objects;
+
 import first.util.config.Configurator;
-import first.util.config.vars.Validator;
-import first.util.config.vars.Var;
 
-public class DriverConfig extends Configuration<DriverConfig> {
-    public Var<Integer> driverControllerPort;
-    public Var<Boolean> doFieldCentric;
-    public Var<Double> translationalScaling;
-    public Var<Double> rotationalScaling; 
-
-    public DriverConfig(Configurator<DriverConfig> configurator) {
-        super(configurator);
+public record DriverConfig(
+    int driverControllerPort,
+    boolean doFieldCentric,
+    double translationalScaling,
+    double rotationalScaling
+) {
+    public DriverConfig {
+        if (driverControllerPort < 0) {
+            throw new IllegalArgumentException("driverControllerPort must be nonnegative");
+        }
+        if (!(translationalScaling > 0.0 && translationalScaling <= 1.0)) {
+            throw new IllegalArgumentException("translationalScaling must be in (0, 1]");
+        }
+        if (!(rotationalScaling > 0.0 && rotationalScaling <= 1.0)) {
+            throw new IllegalArgumentException("rotationalScaling must be in (0, 1]");
+        }
     }
 
-    @Override
-    public void defaults() {
-        driverControllerPort = var("driverControllerPort", 1, i -> i >= 0);
-        doFieldCentric = var("doFieldCentric", true);
-        translationalScaling = var("translationalScaling", 1.0, Validator.nonZero(), Validator.inRange(0, 1));
-        rotationalScaling = var("rotationalScaling", 1.0, Validator.nonZero(), Validator.inRange(0, 1));
+    public static DriverConfig configure(Configurator<Settings> configurator) {
+        Settings settings = Objects.requireNonNull(configurator, "configurator")
+            .configureAndReturn(new Settings());
+        return new DriverConfig(
+            Objects.requireNonNull(settings.driverControllerPort,
+                "driverControllerPort was not explicitly configured"),
+            Objects.requireNonNull(settings.doFieldCentric,
+                "doFieldCentric was not explicitly configured"),
+            Objects.requireNonNull(settings.translationalScaling,
+                "translationalScaling was not explicitly configured"),
+            Objects.requireNonNull(settings.rotationalScaling,
+                "rotationalScaling was not explicitly configured")
+        );
+    }
+
+    public static final class Settings {
+        public Integer driverControllerPort;
+        public Boolean doFieldCentric;
+        public Double translationalScaling;
+        public Double rotationalScaling;
     }
 }

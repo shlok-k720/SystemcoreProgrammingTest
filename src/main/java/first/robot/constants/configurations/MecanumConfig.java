@@ -1,46 +1,65 @@
 package first.robot.constants.configurations;
 
+import java.util.Objects;
+
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.imu.OnboardIMU;
 
 import first.util.Direction;
-import first.util.config.Configuration;
 import first.util.config.Configurator;
-import first.util.config.vars.Var;
 
-
-public class MecanumConfig extends Configuration<MecanumConfig> {
-    public Var<CANPort> frontLeftMotorPort;
-    public Var<CANPort> frontRightMotorPort;
-    public Var<CANPort> backLeftMotorPort;
-    public Var<CANPort> backRightMotorPort;
-
-    public Var<Direction> frontLeftMotorDirection;
-    public Var<Direction> frontRightMotorDirection;
-    public Var<Direction> backLeftMotorDirection;
-    public Var<Direction> backRightMotorDirection;
-
-    public Var<Boolean> doMaxPowerScaling;
-
-    public Var<OnboardIMU.MountOrientation> imuMountOrientation;
-
-    public MecanumConfig(Configurator<MecanumConfig> configurator) {
-        super(configurator);
+public record MecanumConfig(
+    CANPort frontLeftMotorPort,
+    CANPort frontRightMotorPort,
+    CANPort backLeftMotorPort,
+    CANPort backRightMotorPort,
+    Direction frontLeftMotorDirection,
+    Direction frontRightMotorDirection,
+    Direction backLeftMotorDirection,
+    Direction backRightMotorDirection,
+    boolean doMaxPowerScaling,
+    OnboardIMU.MountOrientation imuMountOrientation
+) {
+    public static MecanumConfig configure(Configurator<Settings> configurator) {
+        Settings settings = Objects.requireNonNull(configurator, "configurator")
+            .configureAndReturn(new Settings());
+        return new MecanumConfig(
+            Objects.requireNonNull(settings.frontLeft.canPort,
+                "frontLeft.canPort was not explicitly configured"),
+            Objects.requireNonNull(settings.frontRight.canPort,
+                "frontRight.canPort was not explicitly configured"),
+            Objects.requireNonNull(settings.backLeft.canPort,
+                "backLeft.canPort was not explicitly configured"),
+            Objects.requireNonNull(settings.backRight.canPort,
+                "backRight.canPort was not explicitly configured"),
+            Objects.requireNonNull(settings.frontLeft.direction,
+                "frontLeft.direction was not explicitly configured"),
+            Objects.requireNonNull(settings.frontRight.direction,
+                "frontRight.direction was not explicitly configured"),
+            Objects.requireNonNull(settings.backLeft.direction,
+                "backLeft.direction was not explicitly configured"),
+            Objects.requireNonNull(settings.backRight.direction,
+                "backRight.direction was not explicitly configured"),
+            Objects.requireNonNull(settings.doMaxPowerScaling,
+                "doMaxPowerScaling was not explicitly configured"),
+            Objects.requireNonNull(settings.imuMountOrientation,
+                "imuMountOrientation was not explicitly configured")
+        );
     }
 
-    @Override
-    public void defaults() {
-        frontLeftMotorPort = var("frontLeftMotorPort", CANPort.CAN_D10);
-        frontRightMotorPort = var("frontRightMotorPort", CANPort.CAN_D11);
-        backLeftMotorPort = var("backLeftMotorPort", CANPort.CAN_D12);
-        backRightMotorPort = var("backRightMotorPort", CANPort.CAN_D13);
+    public static final class Settings {
+        public final WheelSettings frontLeft = new WheelSettings();
+        public final WheelSettings frontRight = new WheelSettings();
+        public final WheelSettings backLeft = new WheelSettings();
+        public final WheelSettings backRight = new WheelSettings();
+        public Boolean doMaxPowerScaling;
+        public OnboardIMU.MountOrientation imuMountOrientation;
+    }
 
-        frontLeftMotorDirection = var("frontLeftMotorDirection", Direction.FORWARD);
-        frontRightMotorDirection = var("frontRightMotorDirection", Direction.FORWARD);
-        backLeftMotorDirection = var("backLeftMotorDirection", Direction.FORWARD);
-        backRightMotorDirection = var("backRightMotorDirection", Direction.FORWARD);
+    public static final class WheelSettings {
+        public CANPort canPort;
+        public Direction direction;
 
-        doMaxPowerScaling = var("doMaxPowerScaling", true);
-        imuMountOrientation = var("imuMountOrientation", OnboardIMU.MountOrientation.FLAT);
+        private WheelSettings() {}
     }
 }

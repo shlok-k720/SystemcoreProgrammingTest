@@ -19,27 +19,28 @@ public final class Constants {
         return instance;
     }
 
-    public DriverConfig driver = new DriverConfig(c-> {
-        c.driverControllerPort.set(1);
-        c.doFieldCentric.set(true);
-
-        c.translationalScaling.set(1.0);
-        c.rotationalScaling.set(1.0);
+    public final DriverConfig driver = DriverConfig.configure(c -> {
+        c.driverControllerPort = 1;
+        c.doFieldCentric = true;
+        c.translationalScaling = 1.0;
+        c.rotationalScaling = 1.0;
     });
 
-    public MecanumConfig mecanum = new MecanumConfig(c-> {
-        c.frontLeftMotorPort.set(CANPort.CAN_D10);
-        c.frontRightMotorPort.set(CANPort.CAN_D11);
-        c.backLeftMotorPort.set(CANPort.CAN_D12);
-        c.backRightMotorPort.set(CANPort.CAN_D13);
+    public final MecanumConfig mecanum = MecanumConfig.configure(c -> {
+        c.frontLeft.canPort = CANPort.CAN_D10;
+        c.frontLeft.direction = Direction.FORWARD;
 
-        c.frontLeftMotorDirection.set(Direction.FORWARD);
-        c.frontRightMotorDirection.set(Direction.FORWARD);
-        c.backLeftMotorDirection.set(Direction.FORWARD);
-        c.backRightMotorDirection.set(Direction.FORWARD);
+        c.frontRight.canPort = CANPort.CAN_D11;
+        c.frontRight.direction = Direction.FORWARD;
 
-        c.doMaxPowerScaling.set(true);
-        c.imuMountOrientation.set(OnboardIMU.MountOrientation.FLAT);
+        c.backLeft.canPort = CANPort.CAN_D12;
+        c.backLeft.direction = Direction.FORWARD;
+
+        c.backRight.canPort = CANPort.CAN_D13;
+        c.backRight.direction = Direction.FORWARD;
+
+        c.doMaxPowerScaling = true;
+        c.imuMountOrientation = OnboardIMU.MountOrientation.FLAT;
     });
 
 }
