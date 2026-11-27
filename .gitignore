@@ -187,3 +187,5 @@ compile_commands.json
 .factorypath
 
 **/.DS_Store
+local.properties
+gradle/gradle-daemon-jvm.properties
