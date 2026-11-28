@@ -5,6 +5,7 @@ import org.wpilib.command3.button.CommandGamepad;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.epilogue.NotLogged;
 import org.wpilib.hardware.imu.OnboardIMU;
+import org.wpilib.math.kinematics.MecanumDriveWheelPositions;
 import first.robot.constants.Constants;
 import first.robot.modules.Module;
 import first.robot.modules.Stoppable;
@@ -83,6 +84,18 @@ public class Drivetrain implements Module, Stoppable {
     @Logged(name = "yawRadians")
     public double getYaw() {
         return imu.getYawRadians();
+    }
+
+    /** Distance each wheel has traveled, in meters. Assumes A301 encoder positions are in rotations. */
+    @NotLogged
+    public MecanumDriveWheelPositions getWheelPositions() {
+        double metersPerRotation = Constants.getInstance().mecanumOdometry.metersPerMotorRotation();
+        return new MecanumDriveWheelPositions(
+            drive.fl.getRelativeEncoderPosition().get() * metersPerRotation,
+            drive.fr.getRelativeEncoderPosition().get() * metersPerRotation,
+            drive.bl.getRelativeEncoderPosition().get() * metersPerRotation,
+            drive.br.getRelativeEncoderPosition().get() * metersPerRotation
+        );
     }
 
     private void driveOnce(double forward, double strafe, double rotation) {

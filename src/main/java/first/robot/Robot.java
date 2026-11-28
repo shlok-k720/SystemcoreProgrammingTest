@@ -29,6 +29,7 @@ public class Robot extends OpModeRobot {
 
   @Override
   public void robotPeriodic() {
+    container.localizer.update(); // before commands, so they see this loop's pose
     Scheduler.getDefault().run();
     Epilogue.update(this);
     container.modules.log();
