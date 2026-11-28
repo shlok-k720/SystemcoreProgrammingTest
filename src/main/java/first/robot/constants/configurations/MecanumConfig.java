@@ -5,7 +5,7 @@ import java.util.Objects;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.imu.OnboardIMU;
 
-import first.util.Direction;
+import first.util.a301.Direction;
 import first.util.config.Configurator;
 
 public record MecanumConfig(

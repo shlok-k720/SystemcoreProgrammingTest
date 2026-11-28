@@ -4,7 +4,7 @@ import first.robot.constants.configurations.DriverConfig;
 import first.robot.constants.configurations.MecanumConfig;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.hardware.imu.OnboardIMU;
-import first.util.Direction;
+import first.util.a301.Direction;
 
 public final class Constants {
     private static Constants instance;
@@ -27,16 +27,16 @@ public final class Constants {
     });
 
     public final MecanumConfig mecanum = MecanumConfig.configure(c -> {
-        c.frontLeft.canPort = CANPort.CAN_D10;
+        c.frontLeft.canPort = CANPort.CAN_D0;
         c.frontLeft.direction = Direction.FORWARD;
 
-        c.frontRight.canPort = CANPort.CAN_D11;
+        c.frontRight.canPort = CANPort.CAN_D1;
         c.frontRight.direction = Direction.FORWARD;
 
-        c.backLeft.canPort = CANPort.CAN_D12;
+        c.backLeft.canPort = CANPort.CAN_D2;
         c.backLeft.direction = Direction.FORWARD;
 
-        c.backRight.canPort = CANPort.CAN_D13;
+        c.backRight.canPort = CANPort.CAN_D3;
         c.backRight.direction = Direction.FORWARD;
 
         c.doMaxPowerScaling = true;

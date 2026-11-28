@@ -6,19 +6,21 @@ package first.robot;
 
 import org.wpilib.command3.Scheduler;
 import org.wpilib.command3.button.CommandGamepad;
-import org.wpilib.framework.OpModeRobot;
 import first.robot.constants.Constants;
 import first.robot.mechanisms.Drivetrain;
+import first.robot.modules.ModuleRobot;
 
-public class Robot extends OpModeRobot {
+public class Robot extends ModuleRobot {
   final CommandGamepad controller =
       new CommandGamepad(Constants.getInstance().driver.driverControllerPort());
-  Drivetrain drivetrain = new Drivetrain();
+  final Drivetrain drivetrain = modules.register(new Drivetrain());
 
-  public Robot() {}
+  public Robot() {
+    super(0.01);
+  }
 
   @Override
-  public void robotPeriodic() {
+  protected void periodic() {
     Scheduler.getDefault().run();
   }
 }

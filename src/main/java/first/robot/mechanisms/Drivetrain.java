@@ -1,16 +1,28 @@
 package first.robot.mechanisms;
 
 import org.wpilib.command3.Command;
-import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.button.CommandGamepad;
 import org.wpilib.hardware.imu.OnboardIMU;
+import org.wpilib.telemetry.TelemetryTable;
 import first.robot.constants.Constants;
-import first.util.A301Builder;
-import first.util.A301Mecanum;
+import first.robot.modules.Module;
+import first.util.a301.A301Builder;
+import first.util.a301.A301Mecanum;
 
-public class Drivetrain implements Mechanism {
-    A301Mecanum drive;
-    OnboardIMU imu;
+/**
+ * Mecanum drivetrain. Commands set a drive target; {@link #write()} applies it and {@link #read()}
+ * caches the gyro yaw.
+ */
+public class Drivetrain implements Module {
+    private enum Mode { STOPPED, ROBOT_CENTRIC, FIELD_CENTRIC, WHEEL_SPEEDS }
+
+    private final A301Mecanum drive;
+    private final OnboardIMU imu;
+
+    private double yaw;
+    private Mode mode = Mode.STOPPED;
+    private double forward, strafe, rotation;
+    private double frontLeft, frontRight, backLeft, backRight;
 
     public Drivetrain() {
         drive = new A301Mecanum(
@@ -25,64 +37,79 @@ public class Drivetrain implements Mechanism {
         setDefaultCommand(idle);
     }
 
-    public Command idle = run(c -> {
+    @Override
+    public void read() {
+        yaw = imu.getYawRadians();
+    }
+
+    @Override
+    public void write() {
+        switch (mode) {
+            case STOPPED -> drive.stop();
+            case ROBOT_CENTRIC -> drive.driveRobotCentric(forward, strafe, rotation);
+            case FIELD_CENTRIC -> drive.driveFieldCentric(forward, strafe, rotation, yaw);
+            case WHEEL_SPEEDS -> drive.setMotorSpeeds(frontLeft, frontRight, backLeft, backRight);
+        }
+    }
+
+    @Override
+    public void stop() {
+        mode = Mode.STOPPED;
         drive.stop();
-    }).named("Idle");
+    }
+
+    @Override
+    public void log(TelemetryTable table) {
+        table.log("mode", mode.name());
+        table.log("yawRadians", yaw);
+    }
+
+    public Command idle = runRepeatedly(() -> mode = Mode.STOPPED).named("Idle");
 
     public Command drive(double forward, double strafe, double rotation) {
-        return run(c -> {
-            if (Constants.getInstance().driver.doFieldCentric()) {
-                drive.driveFieldCentric(forward, strafe, rotation, getYaw());
-            } else {
-                drive.driveRobotCentric(forward, strafe, rotation);
-            }
-        }).named("Drive No Scaling");
+        return runRepeatedly(() -> setTarget(forward, strafe, rotation)).named("Drive No Scaling");
     }
 
     public Command drive(CommandGamepad gamepad) {
-        return run(c -> {
-            double forward = -gamepad.getLeftY() * Constants.getInstance().driver.translationalScaling();
-            double strafe = gamepad.getLeftX() * Constants.getInstance().driver.translationalScaling();
-            double rotation = gamepad.getRightX() * Constants.getInstance().driver.rotationalScaling();
-            if (Constants.getInstance().driver.doFieldCentric()) {
-                drive.driveFieldCentric(forward, strafe, rotation, getYaw());
-            } else {
-                drive.driveRobotCentric(forward, strafe, rotation);
-            }
+        return runRepeatedly(() -> {
+            double translational = Constants.getInstance().driver.translationalScaling();
+            double rotational = Constants.getInstance().driver.rotationalScaling();
+            setTarget(-gamepad.getLeftY() * translational, gamepad.getLeftX() * translational,
+                gamepad.getRightX() * rotational);
         }).named("Drive With Gamepad/Scaling");
     }
 
     public Command driveNoScaling(CommandGamepad gamepad) {
-        return run(c -> {
-            double forward = -gamepad.getLeftY();
-            double strafe = gamepad.getLeftX();
-            double rotation = gamepad.getRightX();
-            if (Constants.getInstance().driver.doFieldCentric()) {
-                drive.driveFieldCentric(forward, strafe, rotation, getYaw());
-            } else {
-                drive.driveRobotCentric(forward, strafe, rotation);
-            }
-        }).named("Drive With Gamepad/No Scaling");
+        return runRepeatedly(() -> setTarget(-gamepad.getLeftY(), gamepad.getLeftX(), gamepad.getRightX()))
+            .named("Drive With Gamepad/No Scaling");
     }
 
     public Command setMotorSpeeds(double frontLeft, double frontRight, double backLeft, double backRight) {
-        return run(c -> {
-            drive.setMotorSpeeds(
-                frontLeft,
-                frontRight,
-                backLeft,
-                backRight
-            );
+        return runRepeatedly(() -> {
+            mode = Mode.WHEEL_SPEEDS;
+            this.frontLeft = frontLeft;
+            this.frontRight = frontRight;
+            this.backLeft = backLeft;
+            this.backRight = backRight;
         }).named("Set Motor Speeds (No Max Power Scaling)");
     }
 
     public Command resetYaw() {
         return run(c -> {
             imu.resetYaw();
+            yaw = 0;
         }).named("Reset Yaw");
     }
 
+    /** Gyro yaw in radians, as of the start of this loop. */
     public double getYaw() {
-        return imu.getYawRadians();
+        return yaw;
+    }
+
+    private void setTarget(double forward, double strafe, double rotation) {
+        mode = Constants.getInstance().driver.doFieldCentric() ? Mode.FIELD_CENTRIC : Mode.ROBOT_CENTRIC;
+        this.forward = forward;
+        this.strafe = strafe;
+        this.rotation = rotation;
     }
 }

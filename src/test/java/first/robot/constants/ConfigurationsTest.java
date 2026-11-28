@@ -11,7 +11,7 @@ import org.wpilib.hardware.imu.OnboardIMU;
 
 import first.robot.constants.configurations.DriverConfig;
 import first.robot.constants.configurations.MecanumConfig;
-import first.util.Direction;
+import first.util.a301.Direction;
 import first.util.config.Configurator;
 import first.util.config.vars.Variables;
 
