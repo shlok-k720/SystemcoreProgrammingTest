@@ -5,22 +5,38 @@
 package first.robot;
 
 import org.wpilib.command3.Scheduler;
-import org.wpilib.command3.button.CommandGamepad;
-import first.robot.constants.Constants;
-import first.robot.mechanisms.Drivetrain;
-import first.robot.modules.ModuleRobot;
+import org.wpilib.epilogue.Epilogue;
+import org.wpilib.epilogue.Logged;
+import org.wpilib.epilogue.NotLogged;
+import org.wpilib.framework.OpModeRobot;
 
-public class Robot extends ModuleRobot {
-  final CommandGamepad controller =
-      new CommandGamepad(Constants.getInstance().driver.driverControllerPort());
-  final Drivetrain drivetrain = modules.register(new Drivetrain());
+/**
+ * Logged with Epilogue: annotated fields and getters, down through {@link RobotContainer}, are
+ * published under {@code Robot/} every loop.
+ */
+@Logged
+public class Robot extends OpModeRobot {
+  final RobotContainer container = new RobotContainer();
 
   public Robot() {
     super(0.01);
   }
 
+  @NotLogged // already logged through the field
+  public RobotContainer getContainer() {
+    return container;
+  }
+
   @Override
-  protected void periodic() {
+  public void robotPeriodic() {
     Scheduler.getDefault().run();
+    Epilogue.update(this);
+    container.modules.log();
+  }
+
+  /** Runs right after an opmode ends on disable, so every mechanism is left in a safe state. */
+  @Override
+  public void disabledInit() {
+    container.modules.stopAll();
   }
 }

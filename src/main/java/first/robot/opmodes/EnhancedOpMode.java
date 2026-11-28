@@ -6,10 +6,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
-import first.robot.modules.Module;
-import first.robot.modules.ModuleHost;
-import first.robot.modules.ModuleManager;
 import first.robot.opmodes.utilities.ClockUtility;
+import first.robot.opmodes.utilities.LoopProfiler;
 import first.robot.opmodes.utilities.OpModeUtility;
 import first.robot.opmodes.utilities.StatusUtility;
 import first.util.context.OpModeContext;
@@ -34,29 +32,21 @@ import org.wpilib.telemetry.TelemetryTable;
  *   <li>{@link #onClose()} when the opmode is discarded
  * </ul>
  *
- * <p>A {@link ClockUtility} (available through {@link #clock}) and a {@link StatusUtility} are always
- * registered.
+ * <p>A {@link ClockUtility} ({@link #clock}), a {@link LoopProfiler} ({@link #profiler}) and a
+ * {@link StatusUtility} are always registered.
  *
- * <p>If the robot is a {@link ModuleHost}, the opmode also drives its {@link ModuleManager}: it
- * attaches while selected (so the manager applies this opmode's init read/write rules), schedules
- * every module's startup command when started, and cancels all commands and stops every module
- * when it ends (before {@link #onEnd()} runs).
- *
- * <p>Every loop (disabled or enabled) is timed by the built-in {@link #profiler}. Each stage is
+ * <p>Every loop (disabled or enabled) is timed by the {@link #profiler}. Each stage is
  * recorded as a top-level mark ({@code utilities.disabled}/{@code initLoop} while disabled;
  * {@code utilities.pre}, {@code loop}, {@code utilities.post} while enabled; then {@code log}), and
  * each utility's callbacks as nested sections such as {@code pre.ClockUtility}. Calling
  * {@code profiler.mark(...)} inside {@link #loop()} subdivides it; the {@code loop} mark then covers
- * only the remainder. Statistics are reset when the opmode starts, and a report is printed when it
- * ends.
+ * only the remainder. The profiler resets when the opmode starts and prints a report when it ends.
  *
  * <p>Each loop ends by calling {@link OpModeUtility#log} on every utility with its table under
- * {@value #TELEMETRY_ROOT}, and logging the profiler under {@value #PROFILER_TABLE}. Toggle this
- * with {@link #setLoggingEnabled}.
+ * {@value #TELEMETRY_ROOT}. Toggle this with {@link #setLoggingEnabled}.
  */
 public abstract class EnhancedOpMode extends PeriodicOpMode {
     public static final String TELEMETRY_ROOT = "Utilities";
-    public static final String PROFILER_TABLE = "Profiler";
 
     private enum State { CONSTRUCTED, INITIALIZED, RUNNING, ENDED, CLOSED }
 
@@ -82,10 +72,8 @@ public abstract class EnhancedOpMode extends PeriodicOpMode {
     }
 
     private final OpModeContext context;
-    private final ModuleManager modules;
     // Copy-on-write so utilities may be registered from inside lifecycle callbacks.
     private final List<Entry> entries = new CopyOnWriteArrayList<>();
-    private final TelemetryTable profilerTable = Telemetry.getTable(PROFILER_TABLE);
     private boolean loggingEnabled = true;
     private State state = State.CONSTRUCTED;
 
@@ -93,15 +81,12 @@ public abstract class EnhancedOpMode extends PeriodicOpMode {
     protected final ClockUtility clock;
 
     /** Times every loop. Set {@code profiler.enabled = false} to turn it off. */
-    protected final LoopProfiler profiler = new LoopProfiler();
+    protected final LoopProfiler profiler;
 
     @SuppressWarnings("this-escape")
     protected EnhancedOpMode(OpModeRobot robot) {
         context = new OpModeContext(robot, this);
-        modules = robot instanceof ModuleHost host ? host.getModuleManager() : null;
-        if (modules != null) {
-            modules.attach(this);
-        }
+        profiler = register(new LoopProfiler());
         clock = register(new ClockUtility());
         register(new StatusUtility());
     }
@@ -123,21 +108,6 @@ public abstract class EnhancedOpMode extends PeriodicOpMode {
 
     /** Called once when the opmode is discarded. */
     protected void onClose() {}
-
-    /** Whether {@code module} reads while this opmode is selected and disabled. Defaults to the module's choice. */
-    public boolean shouldReadDuringInit(Module module) {
-        return module.readDuringInit();
-    }
-
-    /** Whether {@code module} writes while this opmode is selected and disabled. Defaults to the module's choice. */
-    public boolean shouldWriteDuringInit(Module module) {
-        return module.writeDuringInit();
-    }
-
-    /** Seconds after selection before init writes are allowed, so hardware settles first. */
-    public double initWriteDelaySeconds() {
-        return 0.5;
-    }
 
     /**
      * Registers a utility so it runs with this opmode, and returns it. Utilities registered after the
@@ -201,11 +171,6 @@ public abstract class EnhancedOpMode extends PeriodicOpMode {
         return loggingEnabled;
     }
 
-    /** The robot's module manager, if the robot is a {@link ModuleHost}. */
-    public final Optional<ModuleManager> getModuleManager() {
-        return Optional.ofNullable(modules);
-    }
-
     public final LoopProfiler getProfiler() {
         return profiler;
     }
@@ -239,12 +204,7 @@ public abstract class EnhancedOpMode extends PeriodicOpMode {
     public final void start() {
         ensureInitialized();
         state = State.RUNNING;
-        // Drop init-phase timings so they don't skew the enabled-loop statistics.
-        profiler.reset();
         forEach(OpModeUtility::start);
-        if (modules != null) {
-            modules.scheduleStartupCommands();
-        }
         onStart();
     }
 
@@ -277,26 +237,7 @@ public abstract class EnhancedOpMode extends PeriodicOpMode {
             return;
         }
         state = State.ENDED;
-        // Hardware safe state first, so it happens even if user code below throws.
-        RuntimeException failure = null;
-        if (modules != null) {
-            try {
-                modules.stopAll();
-            } catch (RuntimeException e) {
-                failure = e;
-            }
-        }
-        try {
-            runAll(this::onEnd, OpModeUtility::end);
-        } catch (RuntimeException e) {
-            failure = merge(failure, e);
-        }
-        if (profiler.getLoopCount() > 0) {
-            System.out.println("[" + getClass().getSimpleName() + " LoopProfiler] " + profiler.report());
-        }
-        if (failure != null) {
-            throw failure;
-        }
+        runAll(this::onEnd, OpModeUtility::end);
     }
 
     @Override
@@ -305,13 +246,7 @@ public abstract class EnhancedOpMode extends PeriodicOpMode {
             return;
         }
         state = State.CLOSED;
-        try {
-            runAll(this::onClose, OpModeUtility::close);
-        } finally {
-            if (modules != null) {
-                modules.detach(this);
-            }
-        }
+        runAll(this::onClose, OpModeUtility::close);
     }
 
     // The framework calls disabledPeriodic() right after construction, but init() is also guarded
@@ -342,7 +277,6 @@ public abstract class EnhancedOpMode extends PeriodicOpMode {
             }
             profiler.leaveSection(entry.logSection, t);
         }
-        profiler.log(profilerTable);
     }
 
     private void forEach(Consumer<OpModeUtility> action) {

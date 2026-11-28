@@ -30,22 +30,22 @@ public class ExampleTeleop extends EnhancedOpMode {
     /** Seconds after enable at which to warn the driver. Adjust for your game's teleop length. */
     static final double ENDGAME_WARNING_SECONDS = 110.0;
 
-    private final Robot robot;
+    private final RobotContainer container;
     private final TelemetryTable telemetry = Telemetry.getTable("Teleop");
     private final Command drive;
 
     public ExampleTeleop(Robot robot) {
         super(robot);
-        this.robot = robot;
-        drive = robot.drivetrain.drive(robot.controller);
-        register(new RumbleAlert(robot.controller, ENDGAME_WARNING_SECONDS, 1.5));
+        container = robot.getContainer();
+        drive = container.drivetrain.drive(container.driver);
+        register(new RumbleAlert(container.driver, ENDGAME_WARNING_SECONDS, 1.5));
     }
 
     @Override
     protected void init() {
         // Triggers bound while this opmode is selected only live as long as it does.
-        robot.controller.start().onTrue(robot.drivetrain.resetYaw());
-        robot.controller.rightBumper().whileTrue(robot.drivetrain.driveNoScaling(robot.controller));
+        container.driver.start().onTrue(container.drivetrain.resetYaw());
+        container.driver.rightBumper().whileTrue(container.drivetrain.driveNoScaling(container.driver));
     }
 
     @Override
@@ -53,15 +53,15 @@ public class ExampleTeleop extends EnhancedOpMode {
         // As the default command, driving resumes on its own after anything else (e.g. reset yaw)
         // briefly takes the drivetrain. Set inside the opmode, so command3 restores the previous
         // default when it ends.
-        robot.drivetrain.setDefaultCommand(drive);
+        container.drivetrain.setDefaultCommand(drive);
     }
 
     @Override
     protected void loop() {
         long section = profiler.enterSection();
-        telemetry.log("forward", -robot.controller.getLeftY());
-        telemetry.log("strafe", robot.controller.getLeftX());
-        telemetry.log("rotation", robot.controller.getRightX());
+        telemetry.log("forward", -container.driver.getLeftY());
+        telemetry.log("strafe", container.driver.getLeftX());
+        telemetry.log("rotation", container.driver.getRightX());
         profiler.leaveSection("telemetry.inputs", section);
 
         telemetry.log("timeRemaining", Math.max(0, ENDGAME_WARNING_SECONDS - clock.getTime()));

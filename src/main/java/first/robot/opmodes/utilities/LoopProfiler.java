@@ -1,16 +1,21 @@
-package first.robot.opmodes;
+package first.robot.opmodes.utilities;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import first.util.context.OpModeContext;
 import org.wpilib.telemetry.TelemetryTable;
 
 /**
- * Measures how long each part of the opmode loop takes. Every {@link EnhancedOpMode} owns one and
- * drives it: {@link #beginLoop()} and {@link #endLoop()} bracket each loop, and the opmode marks its
- * own stages and times each utility.
+ * Measures how long each part of the opmode loop takes. Registered on every
+ * {@link first.robot.opmodes.EnhancedOpMode} by default (as its {@code profiler} field), which drives
+ * it: {@link #beginLoop()} and {@link #endLoop()} bracket each loop, and the opmode marks its own
+ * stages and times each utility.
+ *
+ * <p>As a utility it resets its statistics when the opmode starts (dropping init-phase timings),
+ * prints {@link #report()} when it ends, and logs under {@code Utilities/LoopProfiler}.
  *
  * <p>Two ways to add detail from opmode code:
  *
@@ -33,7 +38,7 @@ import org.wpilib.telemetry.TelemetryTable;
  * }
  * }</pre>
  */
-public final class LoopProfiler {
+public final class LoopProfiler implements OpModeUtility {
 
     private static final int WINDOW = 20;
     private static final double NANOS_PER_MS = 1_000_000.0;
@@ -52,6 +57,31 @@ public final class LoopProfiler {
     private String cachedReport = "";
 
     public boolean enabled = true;
+
+    private String opModeName = "";
+
+    @Override
+    public void onRegister(OpModeContext context) {
+        opModeName = context.opModeName();
+    }
+
+    @Override
+    public int priority() {
+        return PRIORITY_FIRST;
+    }
+
+    /** Drops init-phase timings so they don't skew the enabled-loop statistics. */
+    @Override
+    public void start() {
+        reset();
+    }
+
+    @Override
+    public void end() {
+        if (loops > 0) {
+            System.out.println("[" + opModeName + " LoopProfiler] " + report());
+        }
+    }
 
     /** Starts timing a loop. */
     public void beginLoop() {
@@ -79,6 +109,7 @@ public final class LoopProfiler {
      * Publishes the last/average/max loop time, each section's recent average under
      * {@code sections/}, and a periodically refreshed {@link #report()} string.
      */
+    @Override
     public void log(TelemetryTable table) {
         if (!enabled || loops == 0) {
             return;

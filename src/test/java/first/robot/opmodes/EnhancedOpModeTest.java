@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import first.robot.opmodes.utilities.ClockUtility;
+import first.robot.opmodes.utilities.LoopProfiler;
 import first.robot.opmodes.utilities.OpModeUtility;
 import first.util.context.OpModeContext;
 import org.junit.jupiter.api.AfterAll;
@@ -88,8 +89,10 @@ class EnhancedOpModeTest {
             "a.pre", "b.pre", "loop", "b.post", "a.post",
             "onEnd", "b.end", "a.end",
             "onClose", "b.close", "a.close"), op.log);
-        assertInstanceOf(ClockUtility.class, op.getUtilities().get(0));
+        assertInstanceOf(LoopProfiler.class, op.getUtilities().get(0));
+        assertInstanceOf(ClockUtility.class, op.getUtilities().get(1));
         assertSame(op.clock, op.getUtility(ClockUtility.class).orElseThrow());
+        assertSame(op.getProfiler(), op.getUtility(LoopProfiler.class).orElseThrow());
         Recorder a = op.getUtility(Recorder.class).orElseThrow();
         assertSame(op, a.context.opMode());
         assertSame(robot, a.context.robot());
@@ -212,8 +215,8 @@ class EnhancedOpModeTest {
             assertTrue(report.contains(part), part + " missing from " + report);
         }
         assertFalse(report.contains("initLoop"), report);
-        assertNotNull(telemetry.getLastValue("/Profiler/sections/a", Double.class));
-        assertNotNull(telemetry.getLastAction("/Profiler/report"));
+        assertNotNull(telemetry.getLastValue("/Utilities/LoopProfiler/sections/a", Double.class));
+        assertNotNull(telemetry.getLastAction("/Utilities/LoopProfiler/report"));
 
         profiler.enabled = false;
         op.periodic();
