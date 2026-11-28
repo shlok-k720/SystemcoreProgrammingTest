@@ -29,8 +29,8 @@ import org.wpilib.telemetry.TelemetryTable;
  * <pre>{@code
  * public void robotPeriodic() {
  *     modules.read();
- *     Scheduler.getDefault().run();
  *     modules.write();
+ *     Scheduler.getDefault().run();
  * }
  * }</pre>
  *

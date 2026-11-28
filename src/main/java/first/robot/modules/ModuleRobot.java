@@ -4,7 +4,7 @@ import org.wpilib.framework.OpModeRobot;
 
 /**
  * An {@link OpModeRobot} that owns a {@link ModuleManager} and runs the module loop every robot
- * period: module reads, then the robot's periodic, then module writes. Commands therefore see
+ * period: module reads, then module writes, then the robot's periodic. Commands therefore see
  * fresh sensor values, and their outputs are written in the same loop.
  *
  * <p>Register modules in the subclass, e.g. {@code final Drivetrain drivetrain =
