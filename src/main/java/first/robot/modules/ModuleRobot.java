@@ -29,8 +29,8 @@ public abstract class ModuleRobot extends OpModeRobot implements ModuleHost {
     @Override
     public final void robotPeriodic() {
         modules.read();
-        periodic();
         modules.write();
+        periodic();
     }
 
     /** Called every robot period after module reads and before the module writes. */
