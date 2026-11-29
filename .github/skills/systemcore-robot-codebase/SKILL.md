@@ -53,6 +53,11 @@ robot/
   opmodes/utilities/              OpModeUtility, ClockUtility, LoopProfiler, StatusUtility, RumbleAlertUtility
 util/
   a301/                           A301Builder, A301Mecanum (static wheelSpeeds/maxPowerScaling, testable), Direction
+                                  MecanumVelocityAdapter (explicitly open-loop velocity-to-throttle mapping)
+                                  MecanumWheelVelocityController (A301 onboard wheel velocity loop)
+  path/                           HolonomicPathFollower (timed trajectories), BezierPath and
+                                  GeometricPathFollower (Pedro-inspired geometric following),
+                                  ForesightCommand and PedroMecanumDrive (Pedro Pathing core)
   config/                         Configuration/Configurator + vars (Var, Val, Validator, …); has own LICENSE/README
   context/OpModeContext.java      record(robot, opMode): period(), robot(Class), utility(Class), requireUtility
   octoquad/OctoQuad.java          WPILib-I2C port of DigitalChickenLabs OctoQuadFWv3 (MIT header must stay)
@@ -118,6 +123,72 @@ avg/min/max dt.
 - Testable constructors take suppliers (`DoubleSupplier`, `Supplier<Rotation2d>`, clock); `OctoQuad`
   takes an `OctoQuad.Bus` (returns true on **success**; WPILib `I2C` returns true on **abort**).
 
+### Path following
+- `ForesightCommand` runs the actual Pedro Pathing core 3.0.2 Foresight and path tracker through
+  command3, with `PedroMecanumDrive` for power allocation and mecanum mixing. Pedro's paths,
+  linear velocity/deceleration, braking coefficients, gains and distance constraints must be
+  configured in **inches and seconds**, with angles in radians. WPILib pose and robot-relative
+  velocities are converted from meters at the boundary. `FinishCriteria` uses meters, radians,
+  meters/s, radians/s and a total timeout in seconds. Use Pedro `Paths` and `Path` APIs, not
+  this project's separate `BezierPath`; start localization explicitly before scheduling.
+- Construct a fully tuned Pedro `ForesightConfig`, a Pedro path with a heading interpolator, and a
+  `ForesightCommand(path, robot.localizer, robot.drivetrain,
+  robot.drivetrain.createPedroMecanumDrive(), config, finishCriteria)`. It owns the drivetrain,
+  resets Foresight on start, tracks path segments, holds the final pose until all finish tolerances
+  are met, and stops on completion, timeout, cancellation, bad data, or exceptions. It releases
+  Pedro path modifiers on exit. Pedro's tracker applies initial modifiers during its constructor;
+  modifier `apply`/`revert` implementations must not throw, and config/controllers must not be shared
+  or mutated concurrently. Pedro's parametric transition and optional `pathSkip` govern intermediate
+  segments; completion tolerance applies only at the last endpoint.
+- Foresight uses **open-loop motor power**, not the A301 velocity controller. Pedro's max speed,
+  acceleration, braking and control parameters must be measured and tuned in its inch-based units.
+  Throttle writes have no return status in the A301 API, and localizer health is not fully monitored.
+  The Pedro dependency and its BSD-3-Clause notice are included in the Java runtime distribution;
+  GradleRIO deploys the runtime classpath and project jar separately.
+- `BezierPath` is one cubic Bezier segment with sampled arc length and independent shortest-angle
+  heading interpolation. `GeometricPathFollower` projects the measured pose onto a bounded window
+  of that curve, requests tangential speed with a braking-distance limit, corrects cross-track error,
+  damps lateral and angular velocity, and adds curvature feedforward. This is Pedro-inspired, not
+  Pedro's Foresight implementation. It is not a planner and does not support path chains or obstacles.
+- `GeometricPathFollower.Config` contains explicit SI-unit limits, gains, backward/forward projection
+  window sizes, endpoint position/heading/linear/angular-velocity tolerances, and total timeout.
+  Tune all values on hardware; choose windows large enough for normal motion and recovery while
+  avoiding jumps between nearby curve branches. Projection and arc length are sampled approximations;
+  start near the path beginning. It stops on command exit and reports localization faults, bad data,
+  and timeout through `getResult()` and Driver Station warnings.
+- `Drivetrain.createWheelVelocityController(maxWheelMetersPerSecond)` creates a consumer mapping
+  WPILib robot-relative chassis velocity to desaturated wheel RPM setpoints via calibrated
+  `MecanumOdometryConfig`. A301 firmware closes the wheel loop with `setVelocity`; feedback
+  validity, active faults, and setpoint errors are checked and all wheels are stopped on failure.
+  Zero requests use `Drivetrain.stop()` (zero throttle). Verify A301 firmware, inversion/encoder
+  signs, motor-vs-gearbox RPM, wheel geometry, and attainable speed on real hardware before use.
+  Follower output errors are reported by the wheel controller and cancel the command through the scheduler.
+- `HolonomicPathFollower` accepts `Trajectory<? extends HolonomicSample>` (including
+  `DrivetrainSplineTrajectory`), a `Localizer`, drivetrain mechanism, robot-relative velocity consumer,
+  separate x/y/heading PID controllers, and endpoint tolerances plus settle timeout. Match PID
+  periods to the robot loop. It claims the drivetrain, uses field-relative feedforward and feedback,
+  wraps heading, stops on exit, and reports timeout/localizer/invalid-data faults via `getResult()`
+  and Driver Station warnings. It does not reset or update localization; set the starting pose explicitly.
+- After the trajectory duration it holds the endpoint without feedforward, then stops at tolerance
+  or timeout; it does not support seamless chaining with nonzero end velocity. Generated drivetrain
+  splines align heading with travel; independent heading needs suitable holonomic samples.
+- Optional open-loop alternative: construct `MecanumVelocityAdapter` with calibrated
+  `Constants.mecanumOdometry.kinematics()` and measured full-throttle wheel speed (m/s), then pass
+  `v -> robot.drivetrain.driveRobotRelativeOpenLoop(v, adapter)` as output. This maps kinematic wheel
+  velocities to throttle with desaturation, not closed-loop velocity control; tune and verify on hardware.
+- The caller owns the PID controllers; use distinct instances per axis and do not share them with
+  other active commands. The follower's endpoint completion does not check measured velocity.
+
+Example geometric construction after measuring and tuning the values (the symbols below are values
+the robot team must provide; no placeholder tuning is enabled by default):
+```java
+var path = new BezierPath(startPose, firstControl, secondControl, endPose, subdivisions);
+var wheelControl = robot.drivetrain.createWheelVelocityController(measuredMaxWheelMetersPerSecond);
+var follower = new GeometricPathFollower(path, robot.localizer, robot.drivetrain, wheelControl,
+    tunedGeometricFollowerConfig);
+// Set the localizer's starting pose when appropriate, then schedule follower in the autonomous opmode.
+```
+
 ## Conventions
 - Keep top-level files (`Robot`, opmodes, mechanisms) short and declarative: wiring, bindings, and commands only.
   Put reusable logic in factories (`IMU.create`), utilities (`opmodes/utilities`), or helpers in `util/`.
@@ -143,15 +214,27 @@ Done:
 - `A301Mecanum` max-power scaling fixed (previously had no effect) + `A301MecanumTest`.
 - IMU mount orientation lives only in `IMUConfig` (`Constants.imu.mountOrientation()`); localizer factories take it as a parameter.
 - `IMU` interface + `IMUConfig`; `Drivetrain` takes an `IMU` (onboard by default, or `localizer.createIMU()`).
+- Holonomic trajectory follower with command3 lifecycle, localization safety, endpoint settling,
+  and a calibrated open-loop mecanum velocity adapter.
+- Pedro-inspired cubic Bezier geometric follower and A301 onboard closed-loop wheel velocity output,
+  with feedback and command error checks and endpoint velocity constraints.
+- Pedro Pathing core 3.0.2 Foresight command, path tracking and mecanum motor-power adapter,
+  with SI localization conversion, endpoint settling, timeout and fault cleanup.
 - Tests: config, vars, ModuleManager, EnhancedOpMode, RobotLogging, OctoQuad, odometry localizers, pod resolution. All passing.
 
 Open / caveats:
-- IMU work and the `RobotContainer` → `Robot` merge are uncommitted (last commit `df9309c`).
 - `MecanumLocalizer`/`TwoDeadWheelLocalizer` construct their own `OnboardIMU` (separate yaw zero from `Robot.imu`).
 - All odometry values in `Constants` are **placeholders** (offsets, ports, DIO channels, wheel geometry, gear ratio).
-- Unverified: A301 `getRelativeEncoderPosition()` units (assumed rotations); OctoQuad velocity frame (assumed field-relative).
+- REVLib documents A301 encoder position in rotations and velocity in RPM; physical motor/gearbox
+  scaling and inversion behavior still need hardware verification. OctoQuad velocity frame is assumed field-relative.
 - Nothing tested on real hardware, including the field-centric sign (`Drivetrain` negates CCW yaw for `A301Mecanum`).
+- Path follower gains, stopping deceleration, tolerances, full-throttle wheel speed, and odometry geometry
+  need hardware calibration. Native A301 velocity mode and sensor/inversion behavior are not hardware-tested.
+- Foresight needs its own inch-based tuning and uses open-loop throttle; Pedro path modifier code must
+  not throw, and deployment and physical motion have not been verified on a real SystemCore robot.
+- `MecanumLocalizer.isHealthy()` currently always returns true; it does not detect stale odometry
+  or IMU signals. Wheel-control feedback checks do not replace localizer health monitoring.
 - `ExampleAuto` is a stub.
 
-Recommended next steps: commit; a field-relative velocity drive command (`ChassisVelocities`) for
-path following; tune odometry on hardware; robot/commands interface polish; path following (PathPlanner/Choreo-style) on top of `Localizer`. Pedro Pathing port was deprioritized.
+Recommended next steps: add localizer signal health checks; tune odometry, wheel speed and follower on
+hardware; wire a calibrated autonomous path; robot/commands interface polish.

@@ -8,7 +8,9 @@ import org.wpilib.epilogue.Logged;
 import org.wpilib.epilogue.NotLogged;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.math.kinematics.MecanumDriveWheelPositions;
+import org.wpilib.math.kinematics.ChassisVelocities;
 import com.revrobotics.spark.A301;
+import com.revrobotics.REVLibError;
 
 import first.robot.constants.Constants;
 import first.robot.constants.configurations.DriverConfig;
@@ -19,6 +21,9 @@ import first.robot.modules.Stoppable;
 import first.util.a301.A301Builder;
 import first.util.a301.A301Mecanum;
 import first.util.a301.Direction;
+import first.util.a301.MecanumVelocityAdapter;
+import first.util.a301.MecanumWheelVelocityController;
+import first.util.path.PedroMecanumDrive;
 
 /**
  * Mecanum drivetrain. Commands drive the motors directly; the idle default command stops them.
@@ -82,6 +87,67 @@ public class Drivetrain implements Module, Stoppable {
             lastAction = "WheelSpeeds";
             drive.setMotorSpeeds(frontLeft, frontRight, backLeft, backRight);
         }).named("Set Motor Speeds (No Max Power Scaling)");
+    }
+
+    /**
+     * Applies robot-relative WPILib velocity requests as approximate open-loop throttles. Construct
+     * the adapter once using the measured full-throttle wheel speed and calibrated wheel geometry.
+     * This is not closed-loop velocity control; actual speed varies with load and battery voltage.
+     */
+    public void driveRobotRelativeOpenLoop(ChassisVelocities velocity, MecanumVelocityAdapter adapter) {
+        double[] speeds = Objects.requireNonNull(adapter, "adapter").throttles(velocity);
+        lastAction = "RobotRelativeVelocityOpenLoop";
+        drive.setMotorSpeeds(speeds[0], speeds[1], speeds[2], speeds[3]);
+    }
+
+    /**
+     * Creates a closed-loop velocity output for a path follower. The maximum wheel speed and
+     * odometry geometry must be measured; the A301 velocity mode accepts motor RPM.
+     */
+    public MecanumWheelVelocityController createWheelVelocityController(double maxWheelMetersPerSecond) {
+        return new MecanumWheelVelocityController(Constants.getInstance().mecanumOdometry.kinematics(),
+            maxWheelMetersPerSecond, metersPerMotorRotation, new MecanumWheelVelocityController.WheelIO() {
+                private A301 motor(MecanumWheelVelocityController.Wheel wheel) {
+                    return switch (wheel) {
+                        case FRONT_LEFT -> drive.fl;
+                        case FRONT_RIGHT -> drive.fr;
+                        case BACK_LEFT -> drive.bl;
+                        case BACK_RIGHT -> drive.br;
+                    };
+                }
+
+                @Override
+                public String checkFeedback(MecanumWheelVelocityController.Wheel wheel) {
+                    A301 motor = motor(wheel);
+                    var velocity = motor.getEncoderVelocity();
+                    if (!velocity.isValid() || !Double.isFinite(velocity.get())) {
+                        return "invalid encoder velocity: " + velocity.getError();
+                    }
+                    var fault = motor.hasActiveFault();
+                    if (!fault.isValid()) return "invalid motor fault status: " + fault.getError();
+                    return fault.get() ? "motor reports an active fault" : null;
+                }
+
+                @Override
+                public String setVelocity(MecanumWheelVelocityController.Wheel wheel, double motorRpm) {
+                    REVLibError error = motor(wheel).setVelocity(motorRpm);
+                    lastAction = "RobotRelativeVelocityClosedLoop";
+                    return error == REVLibError.kOk ? null : error.toString();
+                }
+
+                @Override
+                public void stop() {
+                    Drivetrain.this.stop();
+                }
+            });
+    }
+
+    /** Creates Foresight's open-loop motor-power output; it does not use A301 velocity mode. */
+    public PedroMecanumDrive createPedroMecanumDrive() {
+        return new PedroMecanumDrive(speeds -> {
+            lastAction = "ForesightPower";
+            drive.setMotorSpeeds(speeds[0], speeds[1], speeds[2], speeds[3]);
+        });
     }
 
     public Command resetYaw() {
