@@ -26,12 +26,13 @@ public class TwoDeadWheelLocalizer implements Localizer {
     private final TwoDeadWheelOdometry odometry;
     private final VelocityEstimator velocity = new VelocityEstimator();
 
-    public static TwoDeadWheelLocalizer create(TwoDeadWheelConfig config) {
+    public static TwoDeadWheelLocalizer create(TwoDeadWheelConfig config,
+        OnboardIMU.MountOrientation imuMountOrientation) {
         Encoder x = new Encoder(config.xChannelA(), config.xChannelB(), config.xReversed());
         Encoder y = new Encoder(config.yChannelA(), config.yChannelB(), config.yReversed());
         setResolution(x, config.xPodResolution());
         setResolution(y, config.yPodResolution());
-        OnboardIMU imu = new OnboardIMU(config.imuMountOrientation());
+        OnboardIMU imu = new OnboardIMU(imuMountOrientation);
         return new TwoDeadWheelLocalizer(config.xWheelYPositionMeters(), config.yWheelXPositionMeters(),
             x::getDistance, y::getDistance, imu::getRotation2d, Timer::getTimestamp);
     }

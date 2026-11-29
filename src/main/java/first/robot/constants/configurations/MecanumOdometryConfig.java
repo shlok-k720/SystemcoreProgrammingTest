@@ -2,7 +2,6 @@ package first.robot.constants.configurations;
 
 import java.util.Objects;
 
-import org.wpilib.hardware.imu.OnboardIMU;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.MecanumDriveKinematics;
 
@@ -18,8 +17,7 @@ public record MecanumOdometryConfig(
     Translation2d backLeftLocation,
     Translation2d backRightLocation,
     double wheelDiameterMeters,
-    double motorRotationsPerWheelRotation,
-    OnboardIMU.MountOrientation imuMountOrientation
+    double motorRotationsPerWheelRotation
 ) {
     public static MecanumOdometryConfig configure(Configurator<Settings> configurator) {
         Settings s = Objects.requireNonNull(configurator, "configurator").configureAndReturn(new Settings());
@@ -30,8 +28,7 @@ public record MecanumOdometryConfig(
             Objects.requireNonNull(s.backRightLocation, "backRightLocation was not explicitly configured"),
             Objects.requireNonNull(s.wheelDiameterMeters, "wheelDiameterMeters was not explicitly configured"),
             Objects.requireNonNull(s.motorRotationsPerWheelRotation,
-                "motorRotationsPerWheelRotation was not explicitly configured"),
-            Objects.requireNonNull(s.imuMountOrientation, "imuMountOrientation was not explicitly configured")
+                "motorRotationsPerWheelRotation was not explicitly configured")
         );
     }
 
@@ -53,7 +50,6 @@ public record MecanumOdometryConfig(
         public Double wheelDiameterMeters;
         /** Gear reduction between motor and wheel, e.g. 19.2 for a 19.2:1 gearbox. */
         public Double motorRotationsPerWheelRotation;
-        public OnboardIMU.MountOrientation imuMountOrientation;
 
         private Settings() {}
     }

@@ -3,7 +3,6 @@ package first.robot.constants.configurations;
 import java.util.Objects;
 
 import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.hardware.imu.OnboardIMU;
 
 import first.util.a301.Direction;
 import first.util.config.Configurator;
@@ -17,8 +16,7 @@ public record MecanumConfig(
     Direction frontRightMotorDirection,
     Direction backLeftMotorDirection,
     Direction backRightMotorDirection,
-    boolean doMaxPowerScaling,
-    OnboardIMU.MountOrientation imuMountOrientation
+    boolean doMaxPowerScaling
 ) {
     public static MecanumConfig configure(Configurator<Settings> configurator) {
         Settings settings = Objects.requireNonNull(configurator, "configurator")
@@ -41,9 +39,7 @@ public record MecanumConfig(
             Objects.requireNonNull(settings.backRight.direction,
                 "backRight.direction was not explicitly configured"),
             Objects.requireNonNull(settings.doMaxPowerScaling,
-                "doMaxPowerScaling was not explicitly configured"),
-            Objects.requireNonNull(settings.imuMountOrientation,
-                "imuMountOrientation was not explicitly configured")
+                "doMaxPowerScaling was not explicitly configured")
         );
     }
 
@@ -53,7 +49,6 @@ public record MecanumConfig(
         public final WheelSettings backLeft = new WheelSettings();
         public final WheelSettings backRight = new WheelSettings();
         public Boolean doMaxPowerScaling;
-        public OnboardIMU.MountOrientation imuMountOrientation;
     }
 
     public static final class WheelSettings {

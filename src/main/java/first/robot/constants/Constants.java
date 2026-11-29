@@ -1,6 +1,7 @@
 package first.robot.constants;
 
 import first.robot.constants.configurations.DriverConfig;
+import first.robot.constants.configurations.IMUConfig;
 import first.robot.constants.configurations.MecanumConfig;
 import first.robot.constants.configurations.MecanumOdometryConfig;
 import first.robot.constants.configurations.OctoQuadConfig;
@@ -34,6 +35,11 @@ public final class Constants {
         c.rotationalScaling = 1.0;
     });
 
+    public final IMUConfig imu = IMUConfig.configure(c -> {
+        c.source = IMUConfig.Source.ONBOARD;
+        c.mountOrientation = OnboardIMU.MountOrientation.FLAT;
+    });
+
     public final MecanumConfig mecanum = MecanumConfig.configure(c -> {
         c.frontLeft.canPort = CANPort.CAN_D0;
         c.frontLeft.direction = Direction.FORWARD;
@@ -48,7 +54,6 @@ public final class Constants {
         c.backRight.direction = Direction.FORWARD;
 
         c.doMaxPowerScaling = true;
-        c.imuMountOrientation = OnboardIMU.MountOrientation.FLAT;
     });
 
     /*
@@ -86,7 +91,6 @@ public final class Constants {
         c.yWheelXPositionMeters = 0.0;
         c.xPodResolution = OdometryPodResolution.fromWheel(0.032, 2000);
         c.yPodResolution = OdometryPodResolution.fromWheel(0.032, 2000);
-        c.imuMountOrientation = OnboardIMU.MountOrientation.FLAT;
     });
      */
     public final MecanumOdometryConfig mecanumOdometry = MecanumOdometryConfig.configure(c -> {
@@ -96,7 +100,6 @@ public final class Constants {
         c.backRightLocation = new Translation2d(-0.15, -0.15);
         c.wheelDiameterMeters = 0.104;
         c.motorRotationsPerWheelRotation = 1.0;
-        c.imuMountOrientation = OnboardIMU.MountOrientation.FLAT;
     });
 
 

@@ -35,24 +35,39 @@ public class A301Mecanum {
     }
 
     public void driveRobotCentric(double forward, double strafe, double rotation) {
-        double flSpeed = forward + strafe + rotation;
-        double frSpeed = forward - strafe - rotation;
-        double blSpeed = forward - strafe + rotation;
-        double brSpeed = forward + strafe - rotation;
-        if (doMaxPowerScaling.get()) {
-            maxPowerScaling(flSpeed, frSpeed, blSpeed, brSpeed);
-        }
-        setMotorSpeeds(flSpeed, frSpeed, blSpeed, brSpeed);
+        double[] speeds = wheelSpeeds(forward, strafe, rotation, doMaxPowerScaling.get());
+        setMotorSpeeds(speeds[0], speeds[1], speeds[2], speeds[3]);
     }
 
-    public void maxPowerScaling(double flSpeed, double frSpeed, double blSpeed, double brSpeed) {
-        double max = Math.max(Math.max(Math.abs(flSpeed), Math.abs(frSpeed)), Math.max(Math.abs(blSpeed), Math.abs(brSpeed)));
-        if (max > 1.0) {
-            flSpeed /= max;
-            frSpeed /= max;
-            blSpeed /= max;
-            brSpeed /= max;
+    /**
+     * Mixes a robot-centric command into wheel speeds {@code {fl, fr, bl, br}}. Strafe is positive
+     * right and rotation positive clockwise.
+     *
+     * @param scale if true and any speed exceeds 1, divide all by the largest so the ratios (and the
+     *     drive direction) are kept instead of clipping
+     */
+    public static double[] wheelSpeeds(double forward, double strafe, double rotation, boolean scale) {
+        double[] speeds = {
+            forward + strafe + rotation,
+            forward - strafe - rotation,
+            forward - strafe + rotation,
+            forward + strafe - rotation
+        };
+        return scale ? maxPowerScaling(speeds) : speeds;
+    }
+
+    /** Scales {@code speeds} in place so the largest magnitude is at most 1, and returns it. */
+    public static double[] maxPowerScaling(double[] speeds) {
+        double max = 0;
+        for (double speed : speeds) {
+            max = Math.max(max, Math.abs(speed));
         }
+        if (max > 1.0) {
+            for (int i = 0; i < speeds.length; i++) {
+                speeds[i] /= max;
+            }
+        }
+        return speeds;
     }
 
     public void driveFieldCentric(double forward, double strafe, double rotation, double robotAngleRadians) {

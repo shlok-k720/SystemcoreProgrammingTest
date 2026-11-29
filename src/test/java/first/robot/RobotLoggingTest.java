@@ -15,13 +15,13 @@ class RobotLoggingTest {
         TelemetryRegistry.registerBackend("/Robot", telemetry);
         try (Robot robot = new Robot()) {
             robot.robotPeriodic();
-            assertNotNull(telemetry.getLastAction("/Robot/container/drivetrain/action"));
-            assertNotNull(telemetry.getLastValue("/Robot/container/drivetrain/yawRadians", Double.class));
+            assertNotNull(telemetry.getLastAction("/Robot/drivetrain/action"));
+            assertNotNull(telemetry.getLastValue("/Robot/drivetrain/yawRadians", Double.class));
 
             robot.disabledInit();
             robot.robotPeriodic();
-            assertTrue(telemetry.getLastAction("/Robot/container/drivetrain/action").toString().contains("Stopped"),
-                telemetry.getLastAction("/Robot/container/drivetrain/action").toString());
+            assertTrue(telemetry.getLastAction("/Robot/drivetrain/action").toString().contains("Stopped"),
+                telemetry.getLastAction("/Robot/drivetrain/action").toString());
         }
     }
 }

@@ -76,4 +76,24 @@ class OdometryLocalizerTest {
         assertEquals(2.0, localizer.getPose().getX(), 1e-9);
         assertEquals(0.0, localizer.getPose().getY(), 1e-9);
     }
+
+    @Test
+    void setHeadingKeepsTranslationAndTracksFromNewHeading() {
+        var kinematics = new MecanumDriveKinematics(new Translation2d(0.15, 0.15), new Translation2d(0.15, -0.15),
+            new Translation2d(-0.15, 0.15), new Translation2d(-0.15, -0.15));
+        var localizer = new MecanumLocalizer(kinematics,
+            () -> new MecanumDriveWheelPositions(wheels, wheels, wheels, wheels),
+            () -> new Rotation2d(headingRad), () -> time);
+        wheels = 1.0;
+        localizer.update();
+
+        headingRad = 0.7; // gyro drifted; the driver re-zeroes forward
+        localizer.setHeading(Rotation2d.ZERO);
+        assertEquals(1.0, localizer.getPose().getX(), 1e-9);
+        assertEquals(0.0, localizer.getPose().getRotation().getRadians(), 1e-9);
+
+        headingRad = 0.7 + Math.PI / 2;
+        localizer.update();
+        assertEquals(Math.PI / 2, localizer.getPose().getRotation().getRadians(), 1e-9);
+    }
 }

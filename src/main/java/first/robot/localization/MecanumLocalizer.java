@@ -27,8 +27,9 @@ public class MecanumLocalizer implements Localizer {
     private final MecanumDriveOdometry odometry;
     private final VelocityEstimator velocity = new VelocityEstimator();
 
-    public static MecanumLocalizer create(MecanumOdometryConfig config, Drivetrain drivetrain) {
-        OnboardIMU imu = new OnboardIMU(config.imuMountOrientation());
+    public static MecanumLocalizer create(MecanumOdometryConfig config, Drivetrain drivetrain,
+        OnboardIMU.MountOrientation imuMountOrientation) {
+        OnboardIMU imu = new OnboardIMU(imuMountOrientation);
         return new MecanumLocalizer(config.kinematics(), drivetrain::getWheelPositions, imu::getRotation2d,
             Timer::getTimestamp);
     }

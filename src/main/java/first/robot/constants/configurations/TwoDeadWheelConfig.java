@@ -2,13 +2,12 @@ package first.robot.constants.configurations;
 
 import java.util.Objects;
 
-import org.wpilib.hardware.imu.OnboardIMU;
-
 import first.robot.localization.OdometryPodResolution;
 import first.util.config.Configurator;
 
 /**
- * Two dead wheels wired straight to Systemcore DIO, with the onboard IMU for heading. Positions are
+ * Two dead wheels wired straight to Systemcore DIO, with the onboard IMU for heading
+ * (mounted per {@code Constants.imu}). Positions are
  * WPILib-style: the forward-facing (X) wheel's Y position and the left-facing (Y) wheel's X
  * position, relative to the robot center, in meters.
  */
@@ -22,8 +21,7 @@ public record TwoDeadWheelConfig(
     double xWheelYPositionMeters,
     double yWheelXPositionMeters,
     OdometryPodResolution xPodResolution,
-    OdometryPodResolution yPodResolution,
-    OnboardIMU.MountOrientation imuMountOrientation
+    OdometryPodResolution yPodResolution
 ) {
     public static TwoDeadWheelConfig configure(Configurator<Settings> configurator) {
         Settings s = Objects.requireNonNull(configurator, "configurator").configureAndReturn(new Settings());
@@ -37,8 +35,7 @@ public record TwoDeadWheelConfig(
             Objects.requireNonNull(s.xWheelYPositionMeters, "xWheelYPositionMeters was not explicitly configured"),
             Objects.requireNonNull(s.yWheelXPositionMeters, "yWheelXPositionMeters was not explicitly configured"),
             Objects.requireNonNull(s.xPodResolution, "xPodResolution was not explicitly configured"),
-            Objects.requireNonNull(s.yPodResolution, "yPodResolution was not explicitly configured"),
-            Objects.requireNonNull(s.imuMountOrientation, "imuMountOrientation was not explicitly configured")
+            Objects.requireNonNull(s.yPodResolution, "yPodResolution was not explicitly configured")
         );
     }
 
@@ -56,7 +53,6 @@ public record TwoDeadWheelConfig(
         /** In quadrature (4x) counts per meter, e.g. {@link OdometryPodResolution#fromWheel}. */
         public OdometryPodResolution xPodResolution;
         public OdometryPodResolution yPodResolution;
-        public OnboardIMU.MountOrientation imuMountOrientation;
 
         private Settings() {}
     }

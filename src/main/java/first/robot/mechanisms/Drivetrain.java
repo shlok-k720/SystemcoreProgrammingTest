@@ -1,19 +1,28 @@
 package first.robot.mechanisms;
 
+import java.util.Objects;
+
 import org.wpilib.command3.Command;
 import org.wpilib.command3.button.CommandGamepad;
 import org.wpilib.epilogue.Logged;
 import org.wpilib.epilogue.NotLogged;
-import org.wpilib.hardware.imu.OnboardIMU;
+import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.math.kinematics.MecanumDriveWheelPositions;
+import com.revrobotics.spark.A301;
+
 import first.robot.constants.Constants;
+import first.robot.constants.configurations.DriverConfig;
+import first.robot.constants.configurations.MecanumConfig;
+import first.robot.localization.IMU;
 import first.robot.modules.Module;
 import first.robot.modules.Stoppable;
 import first.util.a301.A301Builder;
 import first.util.a301.A301Mecanum;
+import first.util.a301.Direction;
 
 /**
  * Mecanum drivetrain. Commands drive the motors directly; the idle default command stops them.
+ * Field-centric driving uses the {@link IMU} chosen in {@code Constants.imu}.
  * Epilogue logs the current action and yaw.
  */
 @Logged
@@ -21,7 +30,11 @@ public class Drivetrain implements Module, Stoppable {
     @NotLogged
     private final A301Mecanum drive;
     @NotLogged
-    private final OnboardIMU imu;
+    private final IMU imu;
+    @NotLogged
+    private final DriverConfig driverConfig = Constants.getInstance().driver;
+    @NotLogged
+    private final double metersPerMotorRotation = Constants.getInstance().mecanumOdometry.metersPerMotorRotation();
     @Logged(name = "action")
     private String lastAction = "Idle";
 
@@ -29,16 +42,10 @@ public class Drivetrain implements Module, Stoppable {
     @NotLogged
     public final Command idle;
 
-    public Drivetrain() {
-        drive = new A301Mecanum(
-            new A301Builder(Constants.getInstance().mecanum.frontLeftMotorPort()).setDirection(Constants.getInstance().mecanum.frontLeftMotorDirection()).build(),
-            new A301Builder(Constants.getInstance().mecanum.frontRightMotorPort()).setDirection(Constants.getInstance().mecanum.frontRightMotorDirection()).build(),
-            new A301Builder(Constants.getInstance().mecanum.backLeftMotorPort()).setDirection(Constants.getInstance().mecanum.backLeftMotorDirection()).build(),
-            new A301Builder(Constants.getInstance().mecanum.backRightMotorPort()).setDirection(Constants.getInstance().mecanum.backRightMotorDirection()).build(),
-            Constants.getInstance().mecanum.doMaxPowerScaling()
-        );
-        imu = new OnboardIMU(Constants.getInstance().mecanum.imuMountOrientation());
-        imu.resetYaw();
+    /** @param imu yaw source for field-centric driving */
+    public Drivetrain(IMU imu) {
+        this.imu = Objects.requireNonNull(imu, "imu");
+        drive = createDrive(Constants.getInstance().mecanum);
         idle = runRepeatedly(() -> {
             lastAction = "Idle";
             drive.stop();
@@ -58,8 +65,8 @@ public class Drivetrain implements Module, Stoppable {
 
     public Command drive(CommandGamepad gamepad) {
         return runRepeatedly(() -> {
-            double translational = Constants.getInstance().driver.translationalScaling();
-            double rotational = Constants.getInstance().driver.rotationalScaling();
+            double translational = driverConfig.translationalScaling();
+            double rotational = driverConfig.rotationalScaling();
             driveOnce(-gamepad.getLeftY() * translational, gamepad.getLeftX() * translational,
                 gamepad.getRightX() * rotational);
         }).named("Drive With Gamepad/Scaling");
@@ -89,22 +96,35 @@ public class Drivetrain implements Module, Stoppable {
     /** Distance each wheel has traveled, in meters. Assumes A301 encoder positions are in rotations. */
     @NotLogged
     public MecanumDriveWheelPositions getWheelPositions() {
-        double metersPerRotation = Constants.getInstance().mecanumOdometry.metersPerMotorRotation();
         return new MecanumDriveWheelPositions(
-            drive.fl.getRelativeEncoderPosition().get() * metersPerRotation,
-            drive.fr.getRelativeEncoderPosition().get() * metersPerRotation,
-            drive.bl.getRelativeEncoderPosition().get() * metersPerRotation,
-            drive.br.getRelativeEncoderPosition().get() * metersPerRotation
-        );
+            meters(drive.fl), meters(drive.fr), meters(drive.bl), meters(drive.br));
     }
 
     private void driveOnce(double forward, double strafe, double rotation) {
-        if (Constants.getInstance().driver.doFieldCentric()) {
+        if (driverConfig.doFieldCentric()) {
             lastAction = "FieldCentric";
-            drive.driveFieldCentric(forward, strafe, rotation, getYaw());
+            // A301Mecanum uses FTC conventions (strafe right, clockwise angle), so negate the CCW heading.
+            drive.driveFieldCentric(forward, strafe, rotation, -getYaw());
         } else {
             lastAction = "RobotCentric";
             drive.driveRobotCentric(forward, strafe, rotation);
         }
+    }
+
+    private double meters(A301 motor) {
+        return motor.getRelativeEncoderPosition().get() * metersPerMotorRotation;
+    }
+
+    private static A301Mecanum createDrive(MecanumConfig config) {
+        return new A301Mecanum(
+            motor(config.frontLeftMotorPort(), config.frontLeftMotorDirection()),
+            motor(config.frontRightMotorPort(), config.frontRightMotorDirection()),
+            motor(config.backLeftMotorPort(), config.backLeftMotorDirection()),
+            motor(config.backRightMotorPort(), config.backRightMotorDirection()),
+            config.doMaxPowerScaling());
+    }
+
+    private static A301 motor(CANPort port, Direction direction) {
+        return new A301Builder(port).setDirection(direction).build();
     }
 }

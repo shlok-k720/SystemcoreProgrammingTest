@@ -7,7 +7,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.hardware.imu.OnboardIMU;
 
 import first.robot.constants.configurations.DriverConfig;
 import first.robot.constants.configurations.MecanumConfig;
@@ -44,7 +43,7 @@ class ConfigurationsTest {
         "frontRight.canPort", "frontRight.direction",
         "backLeft.canPort", "backLeft.direction",
         "backRight.canPort", "backRight.direction",
-        "doMaxPowerScaling", "imuMountOrientation");
+        "doMaxPowerScaling");
     private static final List<Configurator<MecanumConfig.Settings>> MECANUM_FIELDS = List.of(
         c -> c.frontLeft.canPort = CANPort.CAN_D13,
         c -> c.frontLeft.direction = Direction.REVERSE,
@@ -54,8 +53,7 @@ class ConfigurationsTest {
         c -> c.backLeft.direction = Direction.REVERSE,
         c -> c.backRight.canPort = CANPort.CAN_D10,
         c -> c.backRight.direction = Direction.FORWARD,
-        c -> c.doMaxPowerScaling = false,
-        c -> c.imuMountOrientation = OnboardIMU.MountOrientation.FLAT);
+        c -> c.doMaxPowerScaling = false);
     private static final List<Configurator<MecanumConfig.Settings>> NULL_MECANUM_FIELDS = List.of(
         c -> c.frontLeft.canPort = null,
         c -> c.frontLeft.direction = null,
@@ -65,8 +63,7 @@ class ConfigurationsTest {
         c -> c.backLeft.direction = null,
         c -> c.backRight.canPort = null,
         c -> c.backRight.direction = null,
-        c -> c.doMaxPowerScaling = null,
-        c -> c.imuMountOrientation = null);
+        c -> c.doMaxPowerScaling = null);
 
    // @Test
     void constantsHaveExpectedExplicitConfiguration() {
@@ -87,7 +84,6 @@ class ConfigurationsTest {
         assertEquals(Direction.FORWARD, mecanum.backLeftMotorDirection());
         assertEquals(Direction.FORWARD, mecanum.backRightMotorDirection());
         assertTrue(mecanum.doMaxPowerScaling());
-        assertEquals(OnboardIMU.MountOrientation.FLAT, mecanum.imuMountOrientation());
     }
 
     @Test
@@ -120,7 +116,6 @@ class ConfigurationsTest {
         assertEquals(Direction.REVERSE, mecanum.backLeftMotorDirection());
         assertEquals(Direction.FORWARD, mecanum.backRightMotorDirection());
         assertFalse(mecanum.doMaxPowerScaling());
-        assertEquals(OnboardIMU.MountOrientation.FLAT, mecanum.imuMountOrientation());
         MecanumConfig equal = customMecanum(false);
         assertEquals(mecanum, equal);
         assertEquals(mecanum.hashCode(), equal.hashCode());
@@ -130,7 +125,7 @@ class ConfigurationsTest {
     @Test
     void mecanumStillAllowsNullEnumComponents() {
         MecanumConfig mecanum = new MecanumConfig(
-            null, null, null, null, null, null, null, null, false, null);
+            null, null, null, null, null, null, null, null, false);
         assertNull(mecanum.frontLeftMotorPort());
         assertNull(mecanum.frontRightMotorPort());
         assertNull(mecanum.backLeftMotorPort());
@@ -140,7 +135,6 @@ class ConfigurationsTest {
         assertNull(mecanum.backLeftMotorDirection());
         assertNull(mecanum.backRightMotorDirection());
         assertFalse(mecanum.doMaxPowerScaling());
-        assertNull(mecanum.imuMountOrientation());
     }
 
     @Test
@@ -186,16 +180,11 @@ class ConfigurationsTest {
 
     @Test
     void callbackMapsEveryWheelAndGlobalSetting() {
-        for (OnboardIMU.MountOrientation orientation : OnboardIMU.MountOrientation.values()) {
-            MecanumConfig mecanum = MecanumConfig.configure(c -> {
-                populateMecanum(c);
-                c.imuMountOrientation = orientation;
-            });
-            assertEquals(new MecanumConfig(
-                CANPort.CAN_D13, CANPort.CAN_D12, CANPort.CAN_D11, CANPort.CAN_D10,
-                Direction.REVERSE, Direction.FORWARD, Direction.REVERSE, Direction.FORWARD,
-                false, orientation), mecanum);
-        }
+        MecanumConfig mecanum = MecanumConfig.configure(this::populateMecanum);
+        assertEquals(new MecanumConfig(
+            CANPort.CAN_D13, CANPort.CAN_D12, CANPort.CAN_D11, CANPort.CAN_D10,
+            Direction.REVERSE, Direction.FORWARD, Direction.REVERSE, Direction.FORWARD,
+            false), mecanum);
     }
 
     @Test
@@ -294,7 +283,6 @@ class ConfigurationsTest {
             wheel.direction = null;
         }
         settings.doMaxPowerScaling = true;
-        settings.imuMountOrientation = null;
 
         assertEquals(new DriverConfig(2, false, 0.25, 0.75), driver);
         assertEquals(customMecanum(false), mecanum);
@@ -430,7 +418,6 @@ class ConfigurationsTest {
             assertNull(wheel.direction);
         }
         assertNull(settings.doMaxPowerScaling);
-        assertNull(settings.imuMountOrientation);
     }
 
     private MecanumConfig.WheelSettings[] wheels(MecanumConfig.Settings settings) {
@@ -443,6 +430,6 @@ class ConfigurationsTest {
         return new MecanumConfig(
             CANPort.CAN_D13, CANPort.CAN_D12, CANPort.CAN_D11, CANPort.CAN_D10,
             Direction.REVERSE, Direction.FORWARD, Direction.REVERSE, Direction.FORWARD,
-            doMaxPowerScaling, OnboardIMU.MountOrientation.FLAT);
+            doMaxPowerScaling);
     }
 }

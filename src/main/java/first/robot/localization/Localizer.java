@@ -48,6 +48,24 @@ public interface Localizer extends Module {
         return run(c -> setPose(pose)).named("Reset Pose");
     }
 
+    /**
+     * An {@link IMU} backed by this localizer's heading. Its {@link IMU#resetYaw()} sets the pose's
+     * heading to zero (keeping translation), so it changes the field pose.
+     */
+    default IMU createIMU() {
+        return new IMU() {
+            @Override
+            public Rotation2d getYaw() {
+                return getPose().getRotation();
+            }
+
+            @Override
+            public void resetYaw() {
+                setHeading(Rotation2d.ZERO);
+            }
+        };
+    }
+
     @Override
     default void log(TelemetryTable table) {
         table.log("pose", getPose(), Pose2d.struct);
