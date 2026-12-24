@@ -18,6 +18,7 @@ public abstract class StandardCommand implements Command {
         init();
         do {
             loop();
+            coroutine.yield();
         } while (!isDone());
         end();
     }
